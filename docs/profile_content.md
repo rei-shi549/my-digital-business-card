@@ -1,13 +1,14 @@
 # デジタル名刺 公開用プロフィール原稿（日英）
 
 作成日：2026-12-16
-状態：本人レビュー前の掲載候補。勤務先・顧客名を除外した公開用原稿。未確認のリンクや実績は補完しない。日本語と英語は同じ事実を伝える自然な表現とする。
+更新日：2026-12-19
+状態：基本設計・肩書き・音楽（ZUTOMAYOを含む）・画像5点は本人承認済み。初版実装用原稿。公開用の最終文章は実装後の本人レビューで確認する。勤務先・顧客名を除外した公開用原稿。未確認のリンクや実績は補完しない。日本語と英語は同じ事実を伝える自然な表現とする。
 
 ## 1. Hero / 自己紹介
 
 氏名：島岡 怜史 / Reishi Shimaoka
 
-肩書き（提案）：研究開発エンジニア / Research & Development Engineer
+肩書き（本人承認済み）：研究開発エンジニア / Research & Development Engineer
 
 キャッチコピー（確定）：Stay Curious. Cross Borders.
 
@@ -20,34 +21,34 @@ My engineering journey has taken me from chemistry to optics and mechanical desi
 ## 2. About Me / Interests
 
 ### Sports & Activities
-JP：ランニング、ボルダリング、テニス、バドミントンが好きです。学生時代は硬式テニス部に所属していました。最近はピックルボールに興味があり、一緒に楽しめる仲間やプレイできる場所を探しています。
+JP：ここ数年、最も熱中しているのはボルダリング。次いでランニングを楽しんでいます。テニス、バドミントンも好きで、学生時代は硬式テニス部に所属していました。最近はピックルボールにも興味があり、一緒に楽しめる仲間やプレイできる場所を探しています。
 
-EN: I enjoy running, bouldering, tennis, and badminton. I played tennis at university, and recently I've become interested in pickleball. I'm looking for places to play and people to enjoy it with.
+EN: Bouldering has been my main sporting passion over the past few years, followed by running. I also enjoy tennis and badminton, and played tennis at university. Lately, I've become curious about pickleball, too. I'm looking for places to play and people to enjoy it with.
 
-画像案：明るい屋外コート、ピックルボールのパドルとボール。
+承認済み画像：IMG01 interests-sports.webp。日本人男性が屋内でボルダリングをする生成イメージ。本人の写真ではない。
 
 ### Language & Culture
 JP：英語を通じて、さまざまな国や文化の人と交流することが好きです。英会話イベントやオンラインの英会話セッションに参加し、企画・進行にも関わっています。異文化や自分の知らない価値観に触れる機会を大切にしています。
 
 EN: I enjoy meeting people from different countries and cultures through English. I take part in English conversation events and online sessions, and also help organize and facilitate them. I welcome opportunities to experience other cultures and discover different perspectives.
 
-画像案：自然光の入るカフェで多様な背景の人が会話する風景。
+承認済み画像：IMG02 interests-language.webp。自然光の入るカフェで、多様な背景の人々が笑顔で会話する生成イメージ。
 
 ### Good Food, Drinks & Conversation
-JP：気取らないお店で、お酒と食事を楽しみながら友人と過ごす時間が好きです。何気ない話で笑い合い、盛り上がる時間を大切にしています。
+JP：友人や仲間と食事を楽しむこと、そして、お酒を片手にゆっくり語り合う時間が好きです。何気ない話で笑い合ったり、お互いの話に耳を傾けたり。気取らず一緒に過ごす、そんな楽しいひとときを大切にしています。
 
-EN: I love getting together with friends over good food and drinks in relaxed, casual places. Some of my favorite moments are simply laughing and chatting about nothing in particular.
+EN: I enjoy sharing a meal with friends, and especially love spending time chatting over drinks. Whether we are laughing about everyday things or listening to each other's stories, what matters most to me is the company and the good times we share.
 
-画像案：木のテーブルを囲む友人たち、食事と飲み物。
+承認済み画像：IMG03 interests-conversation.webp。料理が並ぶテーブルを真上から見た、仲間との乾杯の生成イメージ。
 
 ### Shared Experiences
-JP：新しい場所、新しい体験、新しい発見。スポーツや英会話、旅行など、誰かと一緒に体験し、その楽しさや感動を分かち合うことが好きです。
+JP：仲間とスポーツをしたり、新しいことに挑戦したり。楽しさだけでなく、喜びや達成感も誰かと分かち合うことが好きです。カフェ英会話の仲間とリレーマラソンに参加したこともあり、一緒に挑戦する時間を大切にしています。
 
-EN: New places, new experiences, new discoveries. Whether it's sports, language exchange, or a trip somewhere new, I especially enjoy sharing those moments with others.
+EN: Whether playing sports with friends or trying something new, I love sharing the joy and sense of achievement along the way. I've also taken part in a relay marathon with friends from a cafe English conversation group. Taking on a challenge together is something I really value.
 
-画像案：仲間と景色を楽しむ後ろ姿。実際の旅行写真とは扱わない。
+承認済み画像：IMG04 interests-experiences.webp。屋外でランニング仲間がハイタッチする生成イメージ。実際のリレーマラソンの記録ではない。
 
-### Music / 音楽（補足候補）
+### Music / 音楽（初版掲載承認済み）
 JP：音楽やライブ鑑賞も好きです。特に「ずっと真夜中でいいのに。」をよく聴きます。
 
 EN: I also enjoy music and live concerts, especially the Japanese band ZUTOMAYO.
@@ -58,7 +59,7 @@ JP：犬が大好きで、特にウェルシュコーギーには長年愛着が
 
 EN: I love dogs, especially Welsh corgis. I've lived with corgis since high school, and my current corgi is my third.
 
-画像案：明るい自然光の中のウェルシュコーギーの概念画像（IMG05）。本人の実際の飼い犬の写真ではない旨を日英で明示する。主要な趣味カード4点の後、音楽とともに補足領域へ配置する。
+承認済み画像：IMG05 interests-corgi.webp。明るい芝生に座るウェルシュコーギーの生成イメージ。本人の実際の飼い犬の写真ではない旨を日英で明示する。主要な趣味カード4点の後、音楽とともに補足領域へ配置する。
 
 ## 3. Career Journey / 技術領域の変遷
 
@@ -148,6 +149,10 @@ EN: I'll gradually share personal projects and things I've built along the way.
 ## 9. 公開前確認（画面には表示しない）
 
 - キャリア清書版の内容を公開向けに抽象化し、現在の業務概要と趣味は本人との壁打ちで補足した。現在の研究開発の詳細は掲載しない。
-- 肩書き、資格の正式名称、英訳、音楽の補足掲載、最終文言は本人承認が必要。
-- GitHubのリンク先内容は未確認。noteは改修後に有効化する。
+- 肩書き・音楽（ZUTOMAYO）の初版掲載は本人承認済み。資格の正式名称・英訳・保有状況は公開前、最終文章は実装後に本人確認する。
+- GitHubのリンク先内容は公開前に本人確認する。noteの有効化は将来の別途承認事項とする。
 - 企業・顧客を特定できる情報や内部資料、個人連絡先、家族・健康情報は掲載しない。生成画像は概念的な素材とし、本人の写真や実際の活動記録と誤認させない。
+
+## 10. 承認済み画像の共通事項
+
+画像5点はChatGPTによる生成・加工素材で、本人が採用承認済み（2026-12-19依頼反映）。すべて1200×900px、4:3、WebP。実測合計491,980 bytes（約480.4KiB、概数約481KiB）。site/assets/images/ に同梱し、再生成・差し替え・追加加工は行わない。本人、実際の友人、実際の活動、飼い犬の写真ではない。構図・容量・日英altの正本は基本設計第5章。生成日・個別の加工手段・利用条件の証跡は未提供のため、推測せず公開前に確認する。

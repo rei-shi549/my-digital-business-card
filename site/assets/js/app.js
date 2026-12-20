@@ -177,6 +177,7 @@
     const targets = all('[data-reveal]');
     let enterObserver;
     let resetObserver;
+    let updateEntryRegion = () => {};
     const show = (node) => node.classList.add('is-visible');
     const visible = (node) => {
       const rect = node.getBoundingClientRect();
@@ -191,6 +192,7 @@
       root.classList.remove('motion-ready');
       enterObserver?.disconnect();
       resetObserver?.disconnect();
+      updateEntryRegion = () => {};
       targets.forEach((node) => {
         node.classList.remove('is-visible');
         node.style.removeProperty('--reveal-delay');
@@ -201,28 +203,45 @@
       stop();
       if (preference.matches) return;
       try {
-        enterObserver = new IntersectionObserver((entries) => {
+        const onEnter = (entries) => {
           const groups = new Map();
           entries.forEach(({ target, isIntersecting }) => {
             if (!isIntersecting || target.classList.contains('is-visible')) return;
             // Stagger only items entering together, so later items never wait for the whole list.
-            if (target.matches('.journey > li, .experience, .interest-card')) {
+            if (target.matches('.interests-grid > article')) {
+              // All six interests share one timing, including the dog and music column.
+              target.style.setProperty('--reveal-delay', '80ms');
+              target.style.setProperty('--card-delay', '80ms');
+            } else if (target.matches('.journey > li, .experience')) {
               const group = target.parentElement;
               const index = groups.get(group) || 0;
               const delay = `${Math.min(index, 2) * 100}ms`;
               target.style.setProperty('--reveal-delay', delay);
-              if (target.matches('.interest-card')) target.style.setProperty('--card-delay', delay);
               groups.set(group, index + 1);
             }
             show(target);
           });
-        }, { rootMargin: '0px 0px -32px 0px', threshold: 0 });
+        };
+        let entryMargin = '';
+        updateEntryRegion = () => {
+          // Wait until content clears the sticky header and enters past the lower edge.
+          // Pixel insets also work for articles taller than the viewport.
+          const headerHeight = $('.site-header').getBoundingClientRect().height;
+          const bottomInset = Math.round(Math.min(144, Math.max(72, innerHeight * .15)));
+          const topInset = Math.min(Math.ceil(headerHeight) + 16, Math.max(0, innerHeight - bottomInset - 48));
+          const margin = `-${topInset}px 0px -${bottomInset}px 0px`;
+          if (margin === entryMargin) return;
+          enterObserver?.disconnect();
+          enterObserver = new IntersectionObserver(onEnter, { rootMargin: margin, threshold: 0 });
+          targets.forEach((node) => enterObserver.observe(node));
+          entryMargin = margin;
+        };
+        updateEntryRegion();
         // A separate, larger region provides hysteresis: small boundary crossings cannot reset.
         resetObserver = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => {
           if (!isIntersecting && !target.contains(document.activeElement)) target.classList.remove('is-visible');
         }), { rootMargin: '160px 0px 160px 0px', threshold: 0 });
         targets.forEach((node) => {
-          enterObserver.observe(node);
           resetObserver.observe(node);
         });
         root.classList.add('motion-ready');
@@ -235,6 +254,10 @@
     if (preference.addEventListener) preference.addEventListener('change', start);
     else if (preference.addListener) preference.addListener(start);
     window.addEventListener('hashchange', () => markVisible(document.getElementById(location.hash.slice(1))));
+    window.addEventListener('resize', () => updateEntryRegion(), { passive: true });
+    if (typeof window.ResizeObserver === 'function') {
+      new ResizeObserver(() => updateEntryRegion()).observe($('.site-header'));
+    }
     document.addEventListener('focusin', (event) => {
       targets.forEach((node) => { if (node.contains(event.target)) show(node); });
     });

@@ -89,7 +89,14 @@
     let compact = false;
     let open = false;
     function measure() {
-      root.style.setProperty('--header-height', `${Math.ceil(compact ? bar.getBoundingClientRect().height : header.getBoundingClientRect().height)}px`);
+      const style = getComputedStyle(header);
+      // Reserve the closed header, including its safe area and border. The menu overlays it.
+      const height = compact
+        ? bar.getBoundingClientRect().height + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+          + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)
+        : header.getBoundingClientRect().height;
+      const value = `${Math.ceil(height)}px`;
+      if (root.style.getPropertyValue('--header-height') !== value) root.style.setProperty('--header-height', value);
     }
     function close(restoreFocus = false) {
       open = false;
@@ -106,6 +113,7 @@
       const needed = links.reduce((sum, link) => sum + link.scrollWidth, 0) + (links.length - 1) * 8;
       compact = window.innerWidth < 1024 || needed > available || bar.scrollWidth > bar.clientWidth;
       header.classList.toggle('nav-compact', compact);
+      root.classList.toggle('nav-fixed', compact);
       toggle.hidden = !compact;
       menu.hidden = compact && !open;
       if (!compact) { open = false; toggle.setAttribute('aria-expanded', 'false'); }
@@ -140,11 +148,7 @@
       update();
     }, { passive: true });
     if ('ResizeObserver' in window) {
-      let lastHeight = 0;
-      new ResizeObserver(() => {
-        const height = bar.getBoundingClientRect().height;
-        if (height !== lastHeight) { lastHeight = height; measure(); }
-      }).observe(bar);
+      new ResizeObserver(measure).observe(header, { box: 'border-box' });
     }
     // Deferred scripts have measured the header before restoring a direct fragment.
     if (location.hash) requestAnimationFrame(() => {
@@ -180,8 +184,10 @@
   function initMotion() {
     if (typeof window.IntersectionObserver !== 'function' || typeof window.matchMedia !== 'function') return;
     const preference = matchMedia('(prefers-reduced-motion: reduce)');
+    const replay = matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)');
     const targets = all('[data-reveal]');
     let enterObserver;
+    let resetObserver;
     let updateEntryRegion = () => {};
     const show = (node) => {
       node.classList.add('is-visible');
@@ -199,6 +205,7 @@
     const stop = () => {
       root.classList.remove('motion-ready');
       enterObserver?.disconnect();
+      resetObserver?.disconnect();
       updateEntryRegion = () => {};
       targets.forEach((node) => {
         node.style.removeProperty('--reveal-delay');
@@ -206,13 +213,13 @@
     };
     const start = () => {
       stop();
-      // Once read, content stays still, including across motion preference changes.
+      // Changing the motion preference never hides content in the viewport.
       if (preference.matches) { targets.forEach(show); return; }
       try {
         const onEnter = (entries) => {
           const groups = new Map();
           entries.forEach(({ target, isIntersecting }) => {
-            if (!isIntersecting || target.classList.contains('is-visible')) return;
+            if (!isIntersecting || !target.getClientRects().length || target.classList.contains('is-visible')) return;
             // Stagger only items entering together, so later items never wait for the whole list.
             if (target.matches('.interests-grid > article')) {
               // All six interests share one timing, including the dog and music column.
@@ -229,7 +236,7 @@
         };
         let entryMargin = '';
         updateEntryRegion = () => {
-          // Wait until content clears the sticky header and enters past the lower edge.
+          // Wait until content clears the header and enters past the lower edge.
           // Pixel insets also work for articles taller than the viewport.
           const headerHeight = parseFloat(getComputedStyle(root).getPropertyValue('--header-height')) || 0;
           const bottomInset = Math.round(Math.min(144, Math.max(72, innerHeight * .15)));
@@ -244,6 +251,21 @@
           entryMargin = margin;
         };
         updateEntryRegion();
+        if (replay.matches) {
+          // Re-arm only below the viewport, after scrolling back up past the content.
+          // The 320px gap exceeds the 28px transform: neither animation nor small
+          // boundary crossings can toggle visibility. Upward reading stays still.
+          resetObserver = new IntersectionObserver((entries) => entries.forEach((entry) => {
+            const node = entry.target;
+            if (!entry.isIntersecting && entry.rootBounds && entry.boundingClientRect.top > entry.rootBounds.bottom
+                && node.getClientRects().length && !node.contains(document.activeElement)
+                && node.classList.contains('is-visible')) {
+              node.classList.remove('is-visible');
+              enterObserver.observe(node);
+            }
+          }), { rootMargin: '320px 0px 320px 0px', threshold: 0 });
+          targets.forEach((node) => resetObserver.observe(node));
+        }
         root.classList.add('motion-ready');
         if (location.hash) markVisible(document.getElementById(location.hash.slice(1)));
       } catch (error) {
@@ -253,10 +275,12 @@
     };
     if (preference.addEventListener) preference.addEventListener('change', start);
     else if (preference.addListener) preference.addListener(start);
+    if (replay.addEventListener) replay.addEventListener('change', start);
+    else if (replay.addListener) replay.addListener(start);
     window.addEventListener('hashchange', () => markVisible(document.getElementById(location.hash.slice(1))));
     window.addEventListener('resize', () => updateEntryRegion(), { passive: true });
     if (typeof window.ResizeObserver === 'function') {
-      new ResizeObserver(() => updateEntryRegion()).observe($('.site-header'));
+      new ResizeObserver(() => updateEntryRegion()).observe($('.site-header'), { box: 'border-box' });
     }
     document.addEventListener('focusin', (event) => {
       targets.forEach((node) => { if (node.contains(event.target)) show(node); });

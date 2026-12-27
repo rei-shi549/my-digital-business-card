@@ -25,6 +25,18 @@ BASELINE = "--baseline" in sys.argv
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == '/assets/share/scroll-check.svg':
+            # Image fixture for the QR UI path; not a decodable QR code.
+            content = b'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="white"/></svg>'
+            self.send_response(200)
+            self.send_header('Content-Type', 'image/svg+xml')
+            self.send_header('Content-Length', str(len(content)))
+            self.end_headers()
+            self.wfile.write(content)
+        else:
+            super().do_GET()
+
     def log_message(self, *_):
         pass
 
@@ -69,7 +81,8 @@ class Browser:
 
     async def size(self, width, height):
         await self.call("Emulation.setDeviceMetricsOverride", width=width, height=height,
-                        deviceScaleFactor=1, mobile=True)
+                        deviceScaleFactor=1, mobile=width < 1024)
+        await self.call("Emulation.setTouchEmulationEnabled", enabled=width < 1024)
         await asyncio.sleep(.15)
 
     async def scroll(self, y, wait=.12):
@@ -108,6 +121,8 @@ async def check(browser, base):
         assert await browser.js("[...document.querySelectorAll('img[src]')].every(i => i.width > 0 && i.height > 0)")
         if not BASELINE:
             assert await browser.js(f"innerWidth === {width} && document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+            expected = 'fixed' if width < 1024 else 'sticky'
+            assert await browser.js(f"getComputedStyle(document.querySelector('.site-header')).position === '{expected}'")
         maximum = await browser.js("document.documentElement.scrollHeight-innerHeight")
         # Full downward traversal, then return upward through every reveal region.
         positions = list(range(0, maximum, 300)) + [maximum]
@@ -116,6 +131,8 @@ async def check(browser, base):
             actual = await browser.scroll(y)
             settled = await browser.js("scrollY")
             drift = max(drift, abs(actual - settled), abs(actual - min(y, maximum)))
+            if not BASELINE:
+                assert await browser.js("Math.abs(document.querySelector('.site-header').getBoundingClientRect().top) < 1")
         # Cross section boundaries repeatedly, then flick between distant positions.
         boundaries = await browser.js("[...document.querySelectorAll('main > section')].map(s => s.offsetTop)")
         for y in boundaries[1:]:
@@ -129,13 +146,17 @@ async def check(browser, base):
         for h in [height - 70, height, height - 40, height]:
             await browser.size(width, h)
         await asyncio.sleep(.2)
-        summary = await browser.js("({...probe, hiddenRead: [...document.querySelectorAll('[data-reveal]')].filter(n => n.getClientRects().length && !n.classList.contains('is-visible')).length})")
+        summary = await browser.js("({...probe, hiddenRead: [...document.querySelectorAll('[data-reveal]')].filter(n => n.getClientRects().length && !n.classList.contains('is-visible')).length, hiddenInViewport: [...document.querySelectorAll('[data-reveal]')].filter(n => { const r=n.getBoundingClientRect(); return r.bottom > parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) && r.top < innerHeight-144 && !n.classList.contains('is-visible') }).length})")
         summary.update(width=width, height=height, drift=drift)
         print(json.dumps(summary), flush=True)
         results.append(summary)
         if not BASELINE:
-            assert summary["removed"] == 0, summary
-            assert summary["hiddenRead"] == 0, summary
+            if width < 1024:
+                assert summary["removed"] == 0, summary
+                assert summary["hiddenRead"] == 0, summary
+            else:
+                assert summary["removed"] > 0, summary
+            assert summary["hiddenInViewport"] == 0, summary
             assert summary["navResets"] == 0, summary
             assert summary["shifts"] < .001, summary
             assert drift <= 1, summary
@@ -143,6 +164,8 @@ async def check(browser, base):
 
     if BASELINE:
         return
+    await check_replay(browser, base)
+    await check_header(browser, base)
     await browser.size(390, 844)
     await browser.load(base)
     # Language preference survives a reload.
@@ -174,6 +197,7 @@ async def check(browser, base):
     await asyncio.sleep(.2)
     assert await browser.js("[...document.querySelectorAll('[data-reveal]')].filter(n => n.getClientRects().length).every(n => getComputedStyle(n).opacity === '1')")
     assert await browser.js("document.querySelector('#copy-url').disabled && document.querySelector('#toggle-qr').disabled")
+    await check_share(browser, base)
     # Syntax compilation and nested reveal guard.
     assert await browser.js("Promise.all(['app.js','site-config.js'].map(p => fetch('./assets/js/'+p).then(r=>r.text()).then(t => {new Function(t); return true}))).then(a=>a.every(Boolean))")
     assert await browser.js("!document.querySelector('[data-reveal] [data-reveal]')")
@@ -184,6 +208,111 @@ async def check(browser, base):
     await browser.load((ROOT / 'site/index.html').as_uri())
     assert await browser.js("document.querySelector('.site-header').classList.contains('nav-ready')")
     print("PASS: scroll, viewport resize, navigation/history, language storage, focus, reduced motion, no JS, file URL, syntax", flush=True)
+
+
+async def check_replay(browser, base):
+    await browser.size(1440, 900)
+    await browser.load(base)
+    assert await browser.js("matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)').matches")
+    top = await browser.js("window.replayTarget=document.querySelector('.experience'); replayTarget.getBoundingClientRect().top+scrollY")
+    await browser.scroll(top - 200, 1.2)
+    assert await browser.js("replayTarget.classList.contains('is-visible') && getComputedStyle(replayTarget).opacity === '1'")
+    # Moving down past the element must not hide it: returning upward stays still.
+    await browser.scroll(top + 1400)
+    assert await browser.js("replayTarget.classList.contains('is-visible')")
+    await browser.scroll(top - 200)
+    assert await browser.js("getComputedStyle(replayTarget).opacity === '1' && getComputedStyle(replayTarget).transform === 'none'")
+    # Only a trip well above the element re-arms it for the next downward pass.
+    await browser.scroll(top - 1400)
+    assert await browser.js("!replayTarget.classList.contains('is-visible')")
+    await browser.scroll(top - 200, .08)
+    assert await browser.js("replayTarget.classList.contains('is-visible') && Number(getComputedStyle(replayTarget).opacity) < 1")
+    await asyncio.sleep(1.1)
+    # Cross the visible boundary without leaving the wider reset region.
+    for _ in range(3):
+        await browser.scroll(top - 1000)
+        assert await browser.js("replayTarget.classList.contains('is-visible')")
+        await browser.scroll(top - 800)
+        assert await browser.js("replayTarget.classList.contains('is-visible')")
+    await browser.scroll(top - 200)
+    await browser.js("replayTarget.querySelector('h3').tabIndex=-1; replayTarget.querySelector('h3').focus({preventScroll:true})")
+    await browser.scroll(top - 1400)
+    assert await browser.js("replayTarget.classList.contains('is-visible')")
+    # Language changes, anchors and preference changes must reveal readable content.
+    await browser.js("document.querySelector('#jump-menu a[href=\"#vision\"]').click()")
+    await asyncio.sleep(1)
+    for lang in ['en', 'ja']:
+        await browser.js(f"document.querySelector('[data-set-lang={lang}]').click()")
+        assert await browser.js("[...document.querySelectorAll('.vision-copy > p')].filter(n=>!n.hidden).every(n=>n.classList.contains('is-visible'))")
+    await browser.call("Emulation.setEmulatedMedia", features=[dict(name="prefers-reduced-motion", value="reduce")])
+    await asyncio.sleep(.15)
+    assert await browser.js("!document.documentElement.classList.contains('motion-ready')")
+    await browser.call("Emulation.setEmulatedMedia", features=[dict(name="prefers-reduced-motion", value="no-preference")])
+    await asyncio.sleep(.15)
+    assert await browser.js("[...document.querySelectorAll('.vision-copy > p')].filter(n=>!n.hidden).every(n=>getComputedStyle(n).opacity==='1')")
+    print("PASS: desktop replay, upward reading, hysteresis, focus and language protection", flush=True)
+
+
+async def check_header(browser, base):
+    await browser.size(390, 844)
+    await browser.load(base)
+    main_top = await browser.js("document.querySelector('main').getBoundingClientRect().top+scrollY")
+    assert await browser.js(f"Math.abs({main_top} - document.querySelector('.site-header').getBoundingClientRect().bottom) < 1")
+    await browser.scroll(1200)
+    for width, height in [(390, 774), (844, 390), (375, 812), (390, 844)]:
+        await browser.size(width, height)
+        assert await browser.js("Math.abs(document.querySelector('.site-header').getBoundingClientRect().top)<1")
+        before = await browser.js("({y:scrollY,main:document.querySelector('main').getBoundingClientRect().top+scrollY,offset:getComputedStyle(document.documentElement).getPropertyValue('--header-height')})")
+        await browser.js("document.querySelector('.menu-toggle').click()")
+        await asyncio.sleep(.15)
+        assert await browser.js(f"scrollY === {before['y']} && Math.abs(document.querySelector('main').getBoundingClientRect().top+scrollY-{before['main']}) < 1 && getComputedStyle(document.documentElement).getPropertyValue('--header-height') === '{before['offset']}'")
+        assert await browser.js("document.querySelector('#jump-menu').getBoundingClientRect().bottom <= innerHeight && document.querySelector('.menu-toggle').getBoundingClientRect().bottom <= innerHeight")
+        await browser.js("document.querySelector('.menu-toggle').click()")
+    # Emulate CSS safe-area values; this is not a physical notched device.
+    await browser.call("Emulation.setSafeAreaInsetsOverride", insets=dict(top=30, left=0, right=0, bottom=20))
+    await asyncio.sleep(.2)
+    assert await browser.js("getComputedStyle(document.querySelector('.site-header')).paddingTop === '30px'")
+    assert await browser.js("Math.abs(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) - document.querySelector('.site-header').getBoundingClientRect().height) < 1")
+    await browser.size(844, 390)
+    await browser.call("Emulation.setSafeAreaInsetsOverride", insets=dict(top=0, left=44, right=44, bottom=20))
+    await asyncio.sleep(.2)
+    assert await browser.js("document.querySelector('.header-bar').getBoundingClientRect().left >= 44 && document.querySelector('.header-bar').getBoundingClientRect().right <= innerWidth-44")
+    await browser.call("Emulation.setSafeAreaInsetsOverride", insets=dict(top=0, left=0, right=0, bottom=0))
+    await browser.size(1440, 900)
+    assert await browser.js("getComputedStyle(document.querySelector('.site-header')).position === 'sticky' && getComputedStyle(document.body).paddingTop === '0px'")
+    print("PASS: fixed header, menu without content/scroll movement, rotation, safe area, desktop layout", flush=True)
+
+
+async def check_share(browser, base):
+    # Test only: supply a confirmed-looking config and a clipboard stub before app.js.
+    # The real site-config.js and the operating system clipboard remain untouched.
+    fixture = """Object.defineProperty(window, 'SITE_CONFIG', {
+      configurable: true,
+      get: () => ({publicUrl:'https://example.com/card', qrEncodedUrl:'https://example.com/card',
+                    qrPath:'./assets/share/scroll-check.svg', qrVerified:true}),
+      set: () => {}
+    });
+    Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{
+      writeText: async value => { window.testCopied = value; }
+    }});"""
+    script = await browser.call('Page.addScriptToEvaluateOnNewDocument', source=fixture)
+    try:
+        await browser.load(base)
+        assert await browser.js("!document.querySelector('#copy-url').disabled && !document.querySelector('#toggle-qr').disabled")
+        await browser.js("document.querySelector('#copy-url').click()")
+        assert await browser.js("testCopied === 'https://example.com/card'")
+        await browser.js("document.querySelector('#toggle-qr').click()")
+        assert await browser.js("!document.querySelector('#qr-panel').hidden && document.querySelector('#toggle-qr').getAttribute('aria-expanded') === 'true' && document.querySelector('#qr-image').naturalWidth === 256")
+        await browser.js("document.querySelector('[data-set-lang=en]').click()")
+        assert await browser.js("document.querySelector('[data-qr-label]').textContent === 'Hide QR'")
+        await browser.js("document.querySelector('#toggle-qr').click()")
+        assert await browser.js("document.querySelector('#qr-panel').hidden && document.querySelector('#toggle-qr').getAttribute('aria-expanded') === 'false'")
+        await browser.js("navigator.clipboard.writeText = async () => {throw new Error('test denial')}; document.querySelector('#copy-url').click()")
+        assert await browser.js("!document.querySelector('#manual-copy').hidden && document.activeElement.id === 'manual-url' && document.activeElement.value === 'https://example.com/card'")
+    finally:
+        await browser.call('Page.removeScriptToEvaluateOnNewDocument', identifier=script['identifier'])
+        await browser.load(base)
+    print('PASS: copy and QR controls with test fixtures, clipboard denial fallback', flush=True)
 
 
 async def main():
@@ -213,7 +342,9 @@ async def main():
             tab = next(t for t in tabs if t["type"] == "page")
             print("Chrome connected", flush=True)
             async with websockets.connect(tab["webSocketDebuggerUrl"], max_size=8_000_000) as ws:
-                await check(Browser(ws), f"http://127.0.0.1:{server.server_port}/")
+                browser = Browser(ws)
+                await browser.call('Page.enable')
+                await check(browser, f"http://127.0.0.1:{server.server_port}/")
         finally:
             process.terminate()
             process.wait(timeout=10)

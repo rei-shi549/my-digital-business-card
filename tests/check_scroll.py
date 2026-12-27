@@ -151,11 +151,7 @@ async def check(browser, base):
         print(json.dumps(summary), flush=True)
         results.append(summary)
         if not BASELINE:
-            if width < 1024:
-                assert summary["removed"] == 0, summary
-                assert summary["hiddenRead"] == 0, summary
-            else:
-                assert summary["removed"] > 0, summary
+            assert summary["removed"] > 0, summary
             assert summary["hiddenInViewport"] == 0, summary
             assert summary["navResets"] == 0, summary
             assert summary["shifts"] < .001, summary
@@ -164,7 +160,8 @@ async def check(browser, base):
 
     if BASELINE:
         return
-    await check_replay(browser, base)
+    for width, height in [(375, 812), (390, 844), (844, 390), (1440, 900)]:
+        await check_replay(browser, base, width, height)
     await check_header(browser, base)
     await browser.size(390, 844)
     await browser.load(base)
@@ -195,7 +192,7 @@ async def check(browser, base):
     assert await browser.js("!document.documentElement.classList.contains('motion-ready') && getComputedStyle(document.documentElement).scrollBehavior === 'auto'")
     await browser.call("Emulation.setEmulatedMedia", features=[dict(name="prefers-reduced-motion", value="no-preference")])
     await asyncio.sleep(.2)
-    assert await browser.js("[...document.querySelectorAll('[data-reveal]')].filter(n => n.getClientRects().length).every(n => getComputedStyle(n).opacity === '1')")
+    assert await browser.js("[...document.querySelectorAll('[data-reveal]')].filter(n => { const r=n.getBoundingClientRect(); return n.getClientRects().length && r.bottom>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) && r.top<innerHeight }).every(n => getComputedStyle(n).opacity === '1')")
     assert await browser.js("document.querySelector('#copy-url').disabled && document.querySelector('#toggle-qr').disabled")
     await check_share(browser, base)
     # Syntax compilation and nested reveal guard.
@@ -210,33 +207,35 @@ async def check(browser, base):
     print("PASS: scroll, viewport resize, navigation/history, language storage, focus, reduced motion, no JS, file URL, syntax", flush=True)
 
 
-async def check_replay(browser, base):
-    await browser.size(1440, 900)
+async def check_replay(browser, base, width, height):
+    await browser.size(width, height)
     await browser.load(base)
-    assert await browser.js("matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)').matches")
+    if width < 1024:
+        assert await browser.js("matchMedia('(pointer:coarse)').matches && !matchMedia('(hover:hover)').matches")
     top = await browser.js("window.replayTarget=document.querySelector('.experience'); replayTarget.getBoundingClientRect().top+scrollY")
     await browser.scroll(top - 200, 1.2)
     assert await browser.js("replayTarget.classList.contains('is-visible') && getComputedStyle(replayTarget).opacity === '1'")
     # Moving down past the element must not hide it: returning upward stays still.
-    await browser.scroll(top + 1400)
+    bottom = await browser.js("replayTarget.getBoundingClientRect().bottom+scrollY")
+    await browser.scroll(bottom + 400)
     assert await browser.js("replayTarget.classList.contains('is-visible')")
     await browser.scroll(top - 200)
     assert await browser.js("getComputedStyle(replayTarget).opacity === '1' && getComputedStyle(replayTarget).transform === 'none'")
     # Only a trip well above the element re-arms it for the next downward pass.
-    await browser.scroll(top - 1400)
+    await browser.scroll(top - height - 500)
     assert await browser.js("!replayTarget.classList.contains('is-visible')")
     await browser.scroll(top - 200, .08)
     assert await browser.js("replayTarget.classList.contains('is-visible') && Number(getComputedStyle(replayTarget).opacity) < 1")
     await asyncio.sleep(1.1)
     # Cross the visible boundary without leaving the wider reset region.
     for _ in range(3):
-        await browser.scroll(top - 1000)
+        await browser.scroll(top - height - 100)
         assert await browser.js("replayTarget.classList.contains('is-visible')")
-        await browser.scroll(top - 800)
+        await browser.scroll(top - height + 100)
         assert await browser.js("replayTarget.classList.contains('is-visible')")
     await browser.scroll(top - 200)
     await browser.js("replayTarget.querySelector('h3').tabIndex=-1; replayTarget.querySelector('h3').focus({preventScroll:true})")
-    await browser.scroll(top - 1400)
+    await browser.scroll(top - height - 500)
     assert await browser.js("replayTarget.classList.contains('is-visible')")
     # Language changes, anchors and preference changes must reveal readable content.
     await browser.js("document.querySelector('#jump-menu a[href=\"#vision\"]').click()")
@@ -250,7 +249,7 @@ async def check_replay(browser, base):
     await browser.call("Emulation.setEmulatedMedia", features=[dict(name="prefers-reduced-motion", value="no-preference")])
     await asyncio.sleep(.15)
     assert await browser.js("[...document.querySelectorAll('.vision-copy > p')].filter(n=>!n.hidden).every(n=>getComputedStyle(n).opacity==='1')")
-    print("PASS: desktop replay, upward reading, hysteresis, focus and language protection", flush=True)
+    print(f"PASS: {width}x{height} replay, upward reading, hysteresis, focus and language protection", flush=True)
 
 
 async def check_header(browser, base):

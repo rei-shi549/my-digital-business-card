@@ -184,7 +184,6 @@
   function initMotion() {
     if (typeof window.IntersectionObserver !== 'function' || typeof window.matchMedia !== 'function') return;
     const preference = matchMedia('(prefers-reduced-motion: reduce)');
-    const replay = matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)');
     const targets = all('[data-reveal]');
     let enterObserver;
     let resetObserver;
@@ -251,21 +250,20 @@
           entryMargin = margin;
         };
         updateEntryRegion();
-        if (replay.matches) {
-          // Re-arm only below the viewport, after scrolling back up past the content.
-          // The 320px gap exceeds the 28px transform: neither animation nor small
-          // boundary crossings can toggle visibility. Upward reading stays still.
-          resetObserver = new IntersectionObserver((entries) => entries.forEach((entry) => {
-            const node = entry.target;
-            if (!entry.isIntersecting && entry.rootBounds && entry.boundingClientRect.top > entry.rootBounds.bottom
-                && node.getClientRects().length && !node.contains(document.activeElement)
-                && node.classList.contains('is-visible')) {
-              node.classList.remove('is-visible');
-              enterObserver.observe(node);
-            }
-          }), { rootMargin: '320px 0px 320px 0px', threshold: 0 });
-          targets.forEach((node) => resetObserver.observe(node));
-        }
+        // Re-arm on all devices only after scrolling back up past the content.
+        // The 320px gap exceeds the 28px transform: neither animation nor small
+        // boundary crossings can toggle visibility. Upward reading stays still.
+        resetObserver = new IntersectionObserver((entries) => entries.forEach((entry) => {
+          const node = entry.target;
+          if (!preference.matches && !entry.isIntersecting && entry.rootBounds
+              && entry.boundingClientRect.top > entry.rootBounds.bottom
+              && node.getClientRects().length && !node.contains(document.activeElement)
+              && node.classList.contains('is-visible')) {
+            node.classList.remove('is-visible');
+            enterObserver.observe(node);
+          }
+        }), { rootMargin: '320px 0px 320px 0px', threshold: 0 });
+        targets.forEach((node) => resetObserver.observe(node));
         root.classList.add('motion-ready');
         if (location.hash) markVisible(document.getElementById(location.hash.slice(1)));
       } catch (error) {
@@ -275,8 +273,6 @@
     };
     if (preference.addEventListener) preference.addEventListener('change', start);
     else if (preference.addListener) preference.addListener(start);
-    if (replay.addEventListener) replay.addEventListener('change', start);
-    else if (replay.addListener) replay.addListener(start);
     window.addEventListener('hashchange', () => markVisible(document.getElementById(location.hash.slice(1))));
     window.addEventListener('resize', () => updateEntryRegion(), { passive: true });
     if (typeof window.ResizeObserver === 'function') {

@@ -159,10 +159,9 @@ a.social-link:hover > span:first-child { text-decoration: underline; text-underl
 [data-reveal] { --reveal-x: 0px; --reveal-y: 28px; --reveal-delay: 0ms; }
 .hero-name { --reveal-delay: 120ms; }
 .hero-story { --reveal-delay: 240ms; }
-.interest-card:nth-child(odd) { --reveal-x: -28px; --reveal-y: 0px; }
-.interest-card:nth-child(even), .corgi-note, .music-note { --reveal-x: 28px; --reveal-y: 0px; }
-.card-body h3[data-reveal] { --reveal-y: 24px; --reveal-delay: calc(var(--card-delay, 0ms) + 120ms); }
-.card-body p[data-reveal], .card-body > div[data-reveal] { --reveal-y: 24px; --reveal-delay: calc(var(--card-delay, 0ms) + 240ms); }
+/* Keep entrance motion inside the page gutters, including on narrow screens. */
+.interest-card:nth-child(odd) { --reveal-x: calc(-1 * min(28px, var(--gutter))); --reveal-y: 0px; }
+.interest-card:nth-child(even), .corgi-note, .music-note { --reveal-x: min(28px, var(--gutter)); --reveal-y: 0px; }
 .motion-ready [data-reveal] {
   opacity: 0;
   transform: translate(var(--reveal-x), var(--reveal-y));

@@ -132,7 +132,13 @@
     header.classList.add('nav-ready');
     update();
     updateNavigation = update;
-    window.addEventListener('resize', update, { passive: true });
+    let viewportWidth = window.innerWidth;
+    window.addEventListener('resize', () => {
+      // Mobile browser chrome changes height without changing the nav layout.
+      if (window.innerWidth === viewportWidth) return;
+      viewportWidth = window.innerWidth;
+      update();
+    }, { passive: true });
     if ('ResizeObserver' in window) {
       let lastHeight = 0;
       new ResizeObserver(() => {
@@ -176,9 +182,11 @@
     const preference = matchMedia('(prefers-reduced-motion: reduce)');
     const targets = all('[data-reveal]');
     let enterObserver;
-    let resetObserver;
     let updateEntryRegion = () => {};
-    const show = (node) => node.classList.add('is-visible');
+    const show = (node) => {
+      node.classList.add('is-visible');
+      enterObserver?.unobserve(node);
+    };
     const visible = (node) => {
       const rect = node.getBoundingClientRect();
       const offset = parseFloat(getComputedStyle(root).getPropertyValue('--header-height')) || 0;
@@ -191,17 +199,15 @@
     const stop = () => {
       root.classList.remove('motion-ready');
       enterObserver?.disconnect();
-      resetObserver?.disconnect();
       updateEntryRegion = () => {};
       targets.forEach((node) => {
-        node.classList.remove('is-visible');
         node.style.removeProperty('--reveal-delay');
-        node.style.removeProperty('--card-delay');
       });
     };
     const start = () => {
       stop();
-      if (preference.matches) return;
+      // Once read, content stays still, including across motion preference changes.
+      if (preference.matches) { targets.forEach(show); return; }
       try {
         const onEnter = (entries) => {
           const groups = new Map();
@@ -211,7 +217,6 @@
             if (target.matches('.interests-grid > article')) {
               // All six interests share one timing, including the dog and music column.
               target.style.setProperty('--reveal-delay', '80ms');
-              target.style.setProperty('--card-delay', '80ms');
             } else if (target.matches('.journey > li, .experience')) {
               const group = target.parentElement;
               const index = groups.get(group) || 0;
@@ -226,24 +231,19 @@
         updateEntryRegion = () => {
           // Wait until content clears the sticky header and enters past the lower edge.
           // Pixel insets also work for articles taller than the viewport.
-          const headerHeight = $('.site-header').getBoundingClientRect().height;
+          const headerHeight = parseFloat(getComputedStyle(root).getPropertyValue('--header-height')) || 0;
           const bottomInset = Math.round(Math.min(144, Math.max(72, innerHeight * .15)));
           const topInset = Math.min(Math.ceil(headerHeight) + 16, Math.max(0, innerHeight - bottomInset - 48));
           const margin = `-${topInset}px 0px -${bottomInset}px 0px`;
           if (margin === entryMargin) return;
           enterObserver?.disconnect();
           enterObserver = new IntersectionObserver(onEnter, { rootMargin: margin, threshold: 0 });
-          targets.forEach((node) => enterObserver.observe(node));
+          targets.forEach((node) => {
+            if (!node.classList.contains('is-visible')) enterObserver.observe(node);
+          });
           entryMargin = margin;
         };
         updateEntryRegion();
-        // A separate, larger region provides hysteresis: small boundary crossings cannot reset.
-        resetObserver = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => {
-          if (!isIntersecting && !target.contains(document.activeElement)) target.classList.remove('is-visible');
-        }), { rootMargin: '160px 0px 160px 0px', threshold: 0 });
-        targets.forEach((node) => {
-          resetObserver.observe(node);
-        });
         root.classList.add('motion-ready');
         if (location.hash) markVisible(document.getElementById(location.hash.slice(1)));
       } catch (error) {
